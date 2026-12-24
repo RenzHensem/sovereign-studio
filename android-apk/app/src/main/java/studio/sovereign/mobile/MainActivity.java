@@ -10,6 +10,7 @@ import android.view.View;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
 import android.webkit.JavascriptInterface;
 
@@ -32,12 +33,20 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public void onReceivedError(WebView view, int errorCode,
-                                        String description, String failingUrl) {
-                view.loadUrl("file:///android_asset/offline.html");
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !ServerUrlPolicy.isAllowed(request.getUrl().toString());
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        android.webkit.WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    view.loadUrl("file:///android_asset/offline.html");
+                }
             }
 
             @Override
@@ -49,7 +58,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new PublicUrlBridge(), "SovereignAndroid");
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String publicUrl = prefs.getString(PUBLIC_URL_KEY, "").trim();
-        if (publicUrl.startsWith("https://")) {
+        if (ServerUrlPolicy.isAllowed(publicUrl)) {
             webView.loadUrl(publicUrl);
         } else {
             webView.loadUrl("file:///android_asset/offline.html");
@@ -62,7 +71,7 @@ public class MainActivity extends Activity {
         public void setPublicUrl(String publicUrl) {
             if (publicUrl == null) return;
             String value = publicUrl.trim();
-            if (!value.startsWith("https://")) return;
+            if (!ServerUrlPolicy.isAllowed(value)) return;
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(PUBLIC_URL_KEY, value)
                     .apply();
@@ -72,7 +81,7 @@ public class MainActivity extends Activity {
         public void openPublicUrl(String publicUrl) {
             if (publicUrl == null) return;
             String value = publicUrl.trim();
-            if (!value.startsWith("https://")) return;
+            if (!ServerUrlPolicy.isAllowed(value)) return;
             runOnUiThread(() -> webView.loadUrl(value));
         }
     }

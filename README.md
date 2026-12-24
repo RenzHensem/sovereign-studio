@@ -28,9 +28,10 @@ dan jangan bagikan alamat server ke jaringan yang tidak dipercaya. Server dan re
 berjalan di PC pengguna. Jalankan `run.bat` untuk mode desktop biasa yang hanya dapat
 diakses dari PC itu sendiri.
 
-Mode browser LAN ini tidak mengubah APK Android: APK tetap hanya menerima backend HTTPS.
-Untuk memakai server lokal dari ponsel tanpa menyiapkan sertifikat HTTPS, gunakan browser
-ponsel pada Wi-Fi privat yang sama.
+APK Android juga dapat disambungkan ke server lokal: masukkan `http://IP-PC:8770` di layar
+hubungkan server, dengan ponsel dan PC pada Wi-Fi privat yang sama. APK membatasi HTTP ke
+alamat IPv4 privat pada port 8770; HTTPS tetap tersedia untuk backend publik. Koneksi HTTP
+tidak terenkripsi, jadi jangan gunakan pada Wi-Fi publik.
 
 Versi proyek ini mendukung pratinjau dan render 1920×1080, 24 FPS, durasi 1–30 menit,
 serta batas export 300 MB. Kalkulasi bitrate otomatis memakai ruang untuk audio AAC

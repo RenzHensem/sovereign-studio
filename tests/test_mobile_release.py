@@ -19,7 +19,19 @@ class MobileReleaseTests(unittest.TestCase):
         text = source.read_text(encoding="utf-8")
         self.assertIn("loadUrl", text)
         self.assertIn("file:///android_asset/offline.html", text)
-        self.assertNotIn("usesCleartextTraffic=\"true\"", (ANDROID / "AndroidManifest.xml").read_text(encoding="utf-8"))
+        self.assertIn("usesCleartextTraffic=\"true\"", (ANDROID / "AndroidManifest.xml").read_text(encoding="utf-8"))
+        self.assertIn(
+            'cleartextTrafficPermitted="true"',
+            (ANDROID / "res" / "xml" / "network_security_config.xml").read_text(encoding="utf-8"),
+        )
+
+    def test_mobile_bridge_accepts_only_https_or_private_lan_backend(self):
+        policy = ANDROID / "java" / "studio" / "sovereign" / "mobile" / "ServerUrlPolicy.java"
+        text = policy.read_text(encoding="utf-8")
+        self.assertIn('"https".equalsIgnoreCase(scheme)', text)
+        self.assertIn('uri.getPort() != 8770', text)
+        self.assertIn('return isPrivateIpv4(host)', text)
+        self.assertIn('octets[0] == 192 && octets[1] == 168', text)
 
     def test_offline_assets_exist(self):
         self.assertTrue((ANDROID / "assets" / "offline.html").is_file())

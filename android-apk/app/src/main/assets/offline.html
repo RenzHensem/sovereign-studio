@@ -13,9 +13,9 @@
     <section class="card">
       <img class="logo" src="logo_mark.png" alt="Sovereign Studio">
       <h1 class="title">Sovereign Studio</h1>
-      <p class="copy" id="status">APK membutuhkan backend HTTPS publik. Untuk memakai server yang berjalan di laptop pada Wi-Fi yang sama, buka http://IP-LAPTOP:8770/ melalui browser ponsel.</p>
-      <input id="publicUrl" type="url" placeholder="https://app-domain-anda.com" style="width:100%;border:1px solid #3a4362;border-radius:12px;background:#06070b;color:#fff;padding:14px;margin:10px 0">
-      <button class="btn" onclick="connect()">HUBUNGKAN SERVER HTTPS</button>
+      <p class="copy" id="status">Hubungkan ke backend HTTPS atau server Sovereign Studio pada Wi-Fi lokal. Untuk server lokal, akses HTTP tidak terenkripsi dan hanya boleh dipakai pada jaringan privat tepercaya.</p>
+      <input id="publicUrl" type="url" placeholder="https://server-anda atau http://192.168.1.10:8770" style="width:100%;border:1px solid #3a4362;border-radius:12px;background:#06070b;color:#fff;padding:14px;margin:10px 0">
+      <button class="btn" onclick="connect()">HUBUNGKAN SERVER</button>
       <div class="grid">
         <div class="chip">32 Gaya Visual</div>
         <div class="chip">AI Gratis Ollama</div>
@@ -25,9 +25,19 @@
     </section>
   </main>
   <script>
+    function isPrivateLanUrl(value){
+      var match=/^http:\/\/(\d{1,3}(?:\.\d{1,3}){3}):8770\/?$/i.exec(value);
+      if(!match)return false;
+      var octets=match[1].split('.').map(Number);
+      if(octets.some(function(n){return n<0||n>255}))return false;
+      return octets[0]===10
+        ||(octets[0]===172&&octets[1]>=16&&octets[1]<=31)
+        ||(octets[0]===192&&octets[1]===168);
+    }
     function connect(){
       var u=document.getElementById('publicUrl').value.trim();
-      if(!/^https:\\/\\//i.test(u)){document.getElementById('status').textContent='Masukkan URL HTTPS publik yang valid.';return}
+      if(!/^https:\\/\\//i.test(u)&&!isPrivateLanUrl(u)){document.getElementById('status').textContent='Masukkan URL HTTPS atau IP privat PC dengan port 8770 (misalnya http://192.168.1.10:8770).';return}
+      if(/^http:\\/\\//i.test(u)){document.getElementById('status').textContent='Koneksi lokal HTTP tidak terenkripsi. Pastikan ponsel dan PC berada di Wi-Fi privat yang Anda percaya.'}
       if(window.SovereignAndroid){SovereignAndroid.setPublicUrl(u);SovereignAndroid.openPublicUrl(u)}
     }
   </script>
