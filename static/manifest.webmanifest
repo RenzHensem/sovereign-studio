@@ -1,0 +1,19 @@
+{
+  "name": "Sovereign Studio",
+  "short_name": "Sovereign",
+  "description": "Studio produksi video dan konten gambar 1080p.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/static/logo_mark.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

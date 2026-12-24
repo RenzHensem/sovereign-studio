@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: sovereign-studio
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: SOVEREIGN_STUDIO_HOST
+        value: 0.0.0.0
+      - key: SOVEREIGN_STUDIO_PORT
+        value: 8770

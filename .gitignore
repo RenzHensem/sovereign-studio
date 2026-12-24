@@ -1,0 +1,12 @@
+.git/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+data/
+output/
+android-apk/
+SovereignStudio.zip
+config.json
+.env
+*.jks

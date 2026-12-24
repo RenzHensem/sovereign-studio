@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07080c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <title>Sovereign Studio — AI Video &amp; Gambar Generator</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/static/logo_mark.png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- ================= INTRO ================= -->
+  <div id="introOverlay" class="intro-overlay" role="dialog" aria-label="Pembuka Sovereign Studio">
+    <div class="intro-frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <button id="introSkip" class="intro-skip" type="button">LEWATI ▸</button>
+    <div class="intro-content">
+      <img class="intro-logo" src="/static/logo_mark.png" alt="" aria-hidden="true">
+      <div class="intro-tag">SOVEREIGN//STUDIO — URUTAN BOOT</div>
+      <div class="intro-boot" aria-hidden="true">
+        <div><span class="ok">[ OK ]</span>inti sovereign online</div>
+        <div><span class="ok">[ OK ]</span>mesin visual dimuat</div>
+        <div><span class="ok">[ OK ]</span>sintesis suara siap</div>
+      </div>
+      <div class="intro-welcome">Welcome To</div>
+      <div class="intro-brand" data-text="Sovereign Studio"><span id="introBrandText">Sovereign Studio</span></div>
+      <div class="intro-bar" aria-hidden="true"><div class="intro-bar-fill"></div></div>
+      <div class="intro-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="intro-hint" id="introHint">INTI SOVEREIGN ONLINE</div>
+    </div>
+    <audio id="introMusic" src="/static/intro_music.mp3" preload="auto"></audio>
+    <audio id="introAudio" src="/static/intro_voice.mp3" preload="auto"></audio>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="/static/logo_mark.png" alt="Logo Sovereign Studio">
+      <span class="brand-name">SOVEREIGN<span class="brand-sep">://</span>STUDIO</span>
+      <span class="brand-sub">AI VIDEO &amp; GAMBAR GENERATOR</span>
+    </div>
+    <div class="topbar-right">
+      <div id="tokenBox" class="token-box" title="Token AI: kuota panggilan AI (pilihan ide &amp; naskah). Kembali otomatis setelah 5 jam.">
+        <span class="token-label">TOKEN</span>
+        <div class="token-meter"><div id="tokenFill" class="token-fill"></div></div>
+        <span id="tokenText" class="token-text">--/--</span>
+        <span id="tokenReset" class="token-reset"></span>
+      </div>
+      <div id="modeChip" class="chip chip-warn">[ DEMO MODE ]</div>
+      <button id="btnSettings" class="btn btn-ghost" type="button">⚙ PENGATURAN</button>
+    </div>
+  </header>
+
+  <!-- ================= MAIN MENU ================= -->
+  <div id="mainMenu" class="menu-wrap">
+    <section class="hero-panel">
+      <img class="hero-logo" src="/static/logo_mark.png" alt="" aria-hidden="true">
+      <div class="hero-kicker"><span class="hero-dot"></span> SOVEREIGN COMMAND CENTER</div>
+      <h1 class="hero-title">Satu ide, jadi <span class="grad">konten siap unggah.</span></h1>
+      <p class="hero-sub">
+        Studio konten pribadi bertenaga AI di komputer Anda. Tulis satu tema — Sovereign Studio menyusun naskah,
+        membacakan narasi, menggambar adegan beranimasi, lalu merender <b>video MP4</b> atau <b>paket slide gambar</b> untuk Anda.
+      </p>
+      <div id="menuStatus" class="hero-status">[ AI GRATIS ] — gunakan Ollama lokal atau isi API key Gemini opsional</div>
+    </section>
+
+    <section class="mode-cards" aria-label="Pilih jenis konten">
+      <button id="modeVideo" class="mode-card video" type="button" data-mode="video">
+        <div class="mode-top">
+          <span class="mode-num">01 // KONTEN VIDEO</span>
+          <span class="mode-glyph">▶</span>
+        </div>
+        <h2 class="mode-title">Konten Video</h2>
+        <p class="mode-tagline">Naskah AI → narasi suara → video MP4 + subtitle <b>.srt</b>, siap diunggah ke YouTube, Reels, TikTok, atau Shorts.</p>
+        <ul class="mode-feats">
+          <li>Durasi 1–30 menit</li>
+          <li>20 suara narator AI</li>
+          <li>32 gaya visual</li>
+          <li>Rasio 16:9 / 9:16 / 1:1</li>
+          <li>Subtitle otomatis</li>
+          <li>Pratinjau &amp; edit naskah</li>
+        </ul>
+        <span class="mode-cta">BUKA STUDIO VIDEO ▸</span>
+      </button>
+
+      <button id="modeImage" class="mode-card image" type="button" data-mode="image">
+        <div class="mode-top">
+          <span class="mode-num">02 // KONTEN GAMBAR</span>
+          <span class="mode-glyph">▦</span>
+        </div>
+        <h2 class="mode-title">Konten Gambar</h2>
+        <p class="mode-tagline">Naskah AI → narasi suara → slide gambar HD. Semua slide, narasi <b>MP3</b>, subtitle, dan naskah dikemas dalam satu ZIP.</p>
+        <ul class="mode-feats">
+          <li>Durasi 1–30 menit</li>
+          <li>20 suara narator AI</li>
+          <li>32 gaya visual</li>
+          <li>Slide gambar HD</li>
+          <li>Narasi MP3 + SRT</li>
+          <li>Unduh paket ZIP</li>
+        </ul>
+        <span class="mode-cta">BUKA STUDIO GAMBAR ▸</span>
+      </button>
+    </section>
+
+    <section class="stats-strip" aria-label="Ringkasan fitur">
+      <div class="stat-box"><div class="stat-num">20</div><div class="stat-lbl">Suara Narator</div></div>
+      <div class="stat-box"><div class="stat-num">32</div><div class="stat-lbl">Gaya Visual</div></div>
+      <div class="stat-box"><div class="stat-num">2</div><div class="stat-lbl">Mode Konten</div></div>
+      <div class="stat-box"><div class="stat-num">30<span>mnt</span></div><div class="stat-lbl">Durasi Maksimal</div></div>
+      <div class="stat-box"><div class="stat-num">3</div><div class="stat-lbl">Langkah Mudah</div></div>
+    </section>
+
+    <section aria-label="Fitur Sovereign Studio">
+      <h2 class="menu-section-title"><span class="prompt">$</span> fitur_utama</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-ico">✦</div>
+          <div class="feature-name">3 Pilihan Ide AI</div>
+          <div class="feature-desc">Tulis satu tema, dapatkan 3 sudut pandang ide berbeda — atau pakai ide Anda sendiri.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">✎</div>
+          <div class="feature-name">Naskah Bisa Diedit</div>
+          <div class="feature-desc">Periksa dan perbaiki judul, bagian, serta teks narasi sebelum konten dirender.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">◷</div>
+          <div class="feature-name">Durasi 1–30 Menit</div>
+          <div class="feature-desc">Dari konten pendek 1 menit sampai konten panjang 30 menit, durasi bebas dipilih.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">◈</div>
+          <div class="feature-name">20 Suara Narator</div>
+          <div class="feature-desc">10 pria + 10 wanita, masing-masing dengan karakter dan genre berbeda.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">▤</div>
+          <div class="feature-name">32 Gaya Visual</div>
+          <div class="feature-desc">Horor, Sinematik, Anime, Kartun Anak, Cyberpunk, Retro 80-an, Matriks, Steampunk, dan banyak lagi.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">▶</div>
+          <div class="feature-name">Konten Video MP4</div>
+          <div class="feature-desc">Video H.264 + AAC lengkap dengan subtitle .srt, thumbnail, dan naskah.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">▦</div>
+          <div class="feature-name">Konten Gambar + ZIP</div>
+          <div class="feature-desc">Slide gambar HD, narasi MP3, subtitle, dan naskah — diunduh dalam satu paket ZIP.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">≡</div>
+          <div class="feature-name">Jeda &amp; Kepadatan Teks</div>
+          <div class="feature-desc">Atur jeda perpindahan slide (0–3 detik) dan kepadatan teks tiap slide.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">↗</div>
+          <div class="feature-name">Rasio Fleksibel</div>
+          <div class="feature-desc">16:9 untuk YouTube, 9:16 untuk Reels / TikTok / Shorts, atau 1:1 untuk feed.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">⚙</div>
+          <div class="feature-name">Gaya Konten &amp; Kecepatan</div>
+          <div class="feature-desc">Informatif, storytelling, edukasi, promosi, motivasi; narasi normal sampai sangat cepat.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">◷</div>
+          <div class="feature-name">Token AI 5 Jam</div>
+          <div class="feature-desc">Kuota panggilan AI kembali otomatis tiap 5 jam. Tanpa API key tetap bisa coba mode demo.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-ico">◆</div>
+          <div class="feature-name">100% Lokal &amp; Privat</div>
+          <div class="feature-desc">Berjalan di komputer Anda (127.0.0.1). File proyek tersimpan di komputer ini.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-panel" id="about" aria-label="Apa itu Sovereign Studio">
+      <h2 class="menu-section-title"><span class="prompt">$</span> apa_itu_sovereign_studio</h2>
+      <div class="about-grid">
+        <div class="about-text">
+          <h3 class="about-title">Apa itu <span class="grad">Sovereign Studio?</span></h3>
+          <p>
+            <b>Sovereign Studio</b> adalah studio konten pribadi bertenaga AI yang berjalan langsung di komputer Anda.
+            Anda cukup menulis satu tema atau ide — sisanya dikerjakan otomatis.
+          </p>
+          <p>
+            Saat Anda menekan tombol, <b>Gemini</b> menyusun pilihan ide dan naskah lengkap, <b>narator AI</b> membacakan
+            naskah dengan suara pilihan Anda, <b>mesin grafis lokal</b> menggambar adegan beranimasi sesuai gaya visual, lalu
+            <b>FFmpeg</b> merender hasilnya menjadi video MP4 atau paket slide gambar — lengkap dengan narasi, subtitle, dan naskah.
+          </p>
+          <p>
+            Cocok untuk kreator konten, pengajar, pembuat berita, hingga pemasar. Tidak perlu keahlian editing —
+            semua bisa dikerjakan dari satu halaman.
+          </p>
+          <div class="about-tags">
+            <span class="about-tag">Tanpa editing manual</span>
+            <span class="about-tag">Tanpa watermark</span>
+            <span class="about-tag">Render lokal</span>
+            <span class="about-tag">File tersimpan di komputer Anda</span>
+          </div>
+        </div>
+        <div class="about-steps">
+          <div class="about-step">
+            <span class="step-num">01</span>
+            <div><b>Tulis tema &amp; pilih ide</b><span>Masukkan tema, lalu pilih 1 dari 3 ide AI — atau pakai ide sendiri.</span></div>
+          </div>
+          <div class="about-step">
+            <span class="step-num">02</span>
+            <div><b>Atur gaya konten</b><span>Pilih durasi, suara narator, gaya visual, rasio, jeda, dan kepadatan teks.</span></div>
+          </div>
+          <div class="about-step">
+            <span class="step-num">03</span>
+            <div><b>Pratinjau &amp; edit</b><span>Lihat cover &amp; contoh adegan, perbaiki naskah bila perlu.</span></div>
+          </div>
+          <div class="about-step">
+            <span class="step-num">04</span>
+            <div><b>Generate &amp; unduh</b><span>Tekan Generate — video MP4 atau paket slide gambar siap diunduh.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="menu-cta-row">
+      <button id="menuHistoryBtn" class="btn btn-ghost" type="button">▤ RIWAYAT PROYEK <span id="menuProjCount" class="count-pill">0</span></button>
+      <span class="menu-tip">AI gratis: jalankan <b>Ollama lokal</b>. Gemini hanya opsi opsional untuk kualitas cloud saat ada key.</span>
+    </div>
+
+    <footer class="footer">
+      <span>SOVEREIGN STUDIO v3.0</span>
+      <span class="sep">//</span>
+      <span id="footerMode">AI GRATIS — Ollama lokal / mode demo bawaan</span>
+      <span class="sep">//</span>
+      <span>LOKAL 127.0.0.1</span>
+    </footer>
+  </div>
+
+  <!-- ================= WORKSPACE ================= -->
+  <main class="wrap hidden" id="workspace">
+    <div class="workspace-bar">
+      <button id="btnBackMenu" class="btn btn-ghost" type="button">◀ KEMBALI KE MENU</button>
+      <span id="wsModeChip" class="ws-mode-chip">MODE: KONTEN VIDEO</span>
+      <span class="ws-note">Ikuti 3 langkah di bawah, lalu tekan GENERATE.</span>
+    </div>
+
+    <!-- ================= LANGKAH 1 ================= -->
+    <section class="panel" id="step1">
+      <div class="panel-head">
+        <span class="prompt">$</span><span class="ph-name">langkah_1</span><span class="sep">//</span>
+        <span class="ph-title">tema / ide konten</span>
+      </div>
+      <div class="idea-input-row">
+        <label class="field grow">
+          <span class="field-label">// MASUKKAN TEMA / IDE</span>
+          <textarea id="topic" rows="3" maxlength="600" placeholder="Contoh: seorang anggota kopassus terlempar ke masa penjajahan belanda"></textarea>
+        </label>
+        <div class="idea-side">
+          <label class="field">
+            <span class="field-label">// BAHASA</span>
+            <select id="language">
+              <option value="id">Indonesia</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <button id="btnIdeas" class="btn btn-primary" type="button">✦ BUAT 3 PILIHAN IDE</button>
+        </div>
+      </div>
+      <p class="hint" id="ideasHint">Tulis tema/ide, lalu tekan tombol untuk mendapatkan 3 pilihan ide berbeda yang sesuai tema Anda. (1 token AI)</p>
+
+      <div id="ideasArea" class="hidden">
+        <div class="block-title">// PILIH SALAH SATU IDE <span class="block-sub">atau pakai ide Anda sendiri</span></div>
+        <div id="ideaCards" class="idea-cards"></div>
+        <div class="idea-own">
+          <label class="idea-card own-card" id="ownCard">
+            <input type="radio" name="ideaChoice" id="ownRadio" value="__own__" class="hidden-radio">
+            <div class="idea-card-head">
+              <span class="idea-tag">PAKAI IDE SENDIRI</span>
+              <span class="radio-dot"></span>
+            </div>
+            <p class="idea-own-hint">Punya ide versi Anda? Pilih kartu ini lalu tulis ide/judulnya di bawah.</p>
+            <textarea id="ownIdea" rows="2" maxlength="600" placeholder="Tulis ide/judul versi Anda sendiri di sini..."></textarea>
+          </label>
+        </div>
+        <div class="ideas-actions">
+          <span id="selectedIdeaInfo" class="hint">Pilih salah satu ide di atas untuk melanjutkan.</span>
+          <button id="btnContinue" class="btn btn-primary" type="button" disabled>LANJUT: ATUR VIDEO ↓</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LANGKAH 2 ================= -->
+    <section class="panel hidden" id="step2">
+      <div class="panel-head">
+        <span class="prompt">$</span><span class="ph-name">langkah_2</span><span class="sep">//</span>
+        <span class="ph-title">pengaturan lanjutan</span>
+        <span class="head-note" id="step2IdeaChip"></span>
+      </div>
+
+      <div class="settings-grid">
+        <label class="field">
+          <span class="field-label" id="lblMinutes">// DURASI VIDEO</span>
+          <select id="minutes"></select>
+        </label>
+        <label class="field">
+          <span class="field-label">// GAYA KONTEN</span>
+          <select id="tone"></select>
+        </label>
+        <label class="field">
+          <span class="field-label" id="lblAspect">// RASIO VIDEO</span>
+          <select id="aspect"></select>
+        </label>
+        <label class="field">
+          <span class="field-label">// KECEPATAN NARASI</span>
+          <select id="speed"></select>
+        </label>
+        <label class="field">
+          <span class="field-label" id="lblGap">// JEDA ANTAR ADEGAN (DETIK)</span>
+          <select id="gap"></select>
+        </label>
+        <label class="field">
+          <span class="field-label" id="lblSceneWords">// KEPADATAN TEKS ADEGAN</span>
+          <select id="sceneWords"></select>
+        </label>
+      </div>
+
+      <div class="block">
+        <div class="block-title">// SUARA NARATOR AI <span class="block-sub">20 karakter • 10 Pria + 10 Wanita • genre berbeda</span></div>
+        <div id="voiceGroups" class="voice-groups"></div>
+      </div>
+
+      <div class="block">
+        <div class="block-title">// SUARA PERAN CERITA <span class="block-sub">Pemeran utama, pendukung, narator, dan tokoh tambahan otomatis mendapat suara berbeda dari 20 voice-over gratis</span></div>
+        <div class="cast-row">
+          <label class="field cast-field">
+            <span class="field-label">// MODE SUARA</span>
+            <select id="charVoices">
+              <option value="1">Narator + suara karakter (dicampur)</option>
+              <option value="0">Narator saja</option>
+            </select>
+          </label>
+          <div id="castInfo" class="cast-info">—</div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="block-title">// GRAFIK VIDEO / GAYA VISUAL <span class="block-sub" id="themeSub">32 gaya: Sinematik, Diorama Dokumenter, Glitch Newsroom, Impact Reel, VHS Archive, Blueprint Lab, Museum Cinematic, dll.</span></div>
+        <div id="themeGrid" class="theme-grid"></div>
+      </div>
+
+      <div class="step2-footer">
+        <div id="estimate" class="estimate">—</div>
+        <button id="btnDraft" class="btn btn-primary btn-block" type="button">✦ SUSUN PRATINJAU NASKAH (1 TOKEN)</button>
+        <p class="hint" id="step2Note">AI menulis naskah lengkap sesuai ide &amp; pengaturan di atas. Anda bisa melihat, mengedit, dan mengganti ide sebelum render video.</p>
+      </div>
+    </section>
+
+    <!-- ================= LANGKAH 3 ================= -->
+    <section class="panel hidden" id="step3">
+      <div class="panel-head">
+        <span class="prompt">$</span><span class="ph-name">langkah_3</span><span class="sep">//</span>
+        <span class="ph-title" id="step3Title">panel video (pratinjau &amp; edit sebelum generate)</span>
+        <span class="head-actions">
+          <span class="badge" id="draftBadge">DRAF</span>
+          <button id="btnChangeIdea" class="btn btn-ghost btn-sm" type="button">↺ GANTI IDE</button>
+        </span>
+      </div>
+
+      <div class="preview-grid">
+        <div class="preview-col">
+          <div class="block-title"><span id="previewIdeaTitle">// TAMPILAN IDE VIDEO</span>
+            <span class="block-sub" id="previewMeta"></span>
+          </div>
+          <div class="preview-stage" id="previewStage">
+            <div class="preview-empty" id="previewEmpty">Menyiapkan pratinjau…</div>
+            <img id="previewCover" class="preview-img hidden" alt="Pratinjau cover">
+            <img id="previewSlide" class="preview-img hidden" alt="Pratinjau slide">
+          </div>
+          <div class="preview-tabs">
+            <button id="previewTabSlide" class="seg-btn active" type="button">CONTOH ADEGAN</button>
+            <button id="previewTabCover" class="seg-btn" type="button">COVER</button>
+            <span class="hint" id="previewStatus"></span>
+          </div>
+          <div class="preview-fields">
+            <label class="field">
+              <span class="field-label" id="lblVideoTitle">// JUDUL VIDEO</span>
+              <input id="videoTitle" type="text" maxlength="100" placeholder="Judul video">
+            </label>
+            <div class="draft-stats" id="draftStats"></div>
+          </div>
+          <p class="hint">Pratinjau mengikuti tema grafik, rasio, judul, dan teks bagian yang sedang Anda edit. Klik/ubah teks naskah di kanan untuk melihat tampilannya.</p>
+        </div>
+
+        <div class="preview-col">
+          <div class="block-title">// TEKS SUARA (NASKAH) — BISA DIEDIT
+            <span class="block-sub" id="scriptWords"></span>
+          </div>
+          <div id="scriptSections" class="script-sections"></div>
+        </div>
+      </div>
+
+      <div class="generate-bar">
+        <div class="generate-main">
+          <div class="generate-note" id="generateNote">Periksa naskah &amp; tampilan. Jika sudah benar, tekan GENERATE VIDEO.</div>
+          <div class="generate-actions">
+            <button id="btnRegenerate" class="btn btn-ghost hidden" type="button">↻ SUSUN ULANG PRATINJAU (1 TOKEN)</button>
+            <button id="btnGenerate" class="btn btn-primary btn-big" type="button">▶ GENERATE VIDEO</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PROSES & HASIL ================= -->
+    <section class="panel" id="outputPanel">
+      <div class="panel-head">
+        <span class="prompt">$</span><span class="ph-name">output</span><span class="sep">//</span>
+        <span class="ph-title">proses &amp; hasil</span>
+      </div>
+      <div id="stageBox" class="hidden">
+        <div class="stage-row">
+          <span id="stageText" class="stage-text">Menunggu…</span>
+          <span id="stagePct" class="stage-pct">0%</span>
+        </div>
+        <div class="progress"><div id="progressBar" class="progress-fill"></div></div>
+        <div id="finalPreviewBox" class="hidden" style="margin:12px 0;max-width:480px">
+          <span class="hint">// PRATINJAU HAMPIR FINAL (detik 92% durasi)</span>
+          <img id="finalPreviewImg" alt="Pratinjau hampir final" style="display:block;width:100%;border-radius:10px;margin-top:8px">
+        </div>
+        <div id="logBox" class="log"></div>
+        <button id="btnCancel" class="btn btn-danger hidden" type="button">■ BATALKAN PROYEK</button>
+      </div>
+      <div id="resultBox" class="hidden">
+        <div class="result-head">
+          <div>
+            <div id="resultTitle" class="result-title"></div>
+            <div id="resultMeta" class="result-meta"></div>
+          </div>
+          <div class="result-actions">
+            <a id="dlVideo" class="btn btn-primary" href="#" download>⬇ MP4</a>
+            <a id="dlZip" class="btn btn-primary hidden" href="#" download>⬇ ZIP GAMBAR</a>
+            <a id="dlAudio" class="btn btn-ghost hidden" href="#" download>NARASI MP3</a>
+            <a id="dlSrt" class="btn btn-ghost" href="#" download>SRT</a>
+            <a id="dlScript" class="btn btn-ghost" href="#" download>NASKAH</a>
+            <button id="btnNew" class="btn btn-ghost" type="button">+ VIDEO BARU</button>
+          </div>
+        </div>
+        <div id="resultVideoBox" class="video-wrap"><video id="videoPlayer" controls playsinline preload="metadata"></video></div>
+        <div id="resultImageBox" class="image-result hidden">
+          <div class="image-main">
+            <img id="resultImage" alt="Slide gambar hasil">
+            <button id="resultImgPrev" class="image-nav prev" type="button" aria-label="Slide sebelumnya">‹</button>
+            <button id="resultImgNext" class="image-nav next" type="button" aria-label="Slide berikutnya">›</button>
+            <span id="resultImageCounter" class="image-counter"></span>
+          </div>
+          <div id="imageGallery" class="image-gallery"></div>
+          <div id="resultAudioBox" class="audio-box">
+            <span class="audio-label">// NARASI SUARA</span>
+            <audio id="resultAudio" controls preload="metadata"></audio>
+          </div>
+        </div>
+      </div>
+      <div id="outputIdle" class="output-idle">Belum ada proses. Susun naskah di atas, lalu tekan <b>GENERATE VIDEO</b>.</div>
+    </section>
+
+    <!-- ================= RIWAYAT ================= -->
+    <section class="panel" id="projectsPanel">
+      <div class="panel-head">
+        <span class="prompt">$</span><span class="ph-name">arsip</span><span class="sep">//</span>
+        <span class="ph-title">riwayat proyek</span>
+        <span class="head-count" id="projCount">0</span>
+      </div>
+      <div id="projectsGrid" class="projects-grid"></div>
+      <div id="projectsEmpty" class="empty">Belum ada proyek. Video atau slide gambar yang selesai dirender akan muncul di sini.</div>
+    </section>
+
+    <footer class="footer">
+      <span>SOVEREIGN STUDIO v3.0</span>
+      <span class="sep">//</span>
+      <span id="footerMode2">AI GRATIS — Ollama lokal / mode demo bawaan</span>
+      <span class="sep">//</span>
+      <span>LOKAL 127.0.0.1</span>
+    </footer>
+  </main>
+
+  <!-- ================= PROGRESS BAR BAWAH ================= -->
+  <div id="bottomProgress" class="bottom-progress hidden" aria-live="polite">
+    <div class="bp-inner">
+      <div class="bp-head">
+        <span id="bpStage" class="bp-stage">Memproses…</span>
+        <span id="bpPct" class="bp-pct">0%</span>
+      </div>
+      <div class="bp-track"><div id="bpFill" class="bp-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ================= SETTINGS ================= -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="settingsTitle" class="modal-title">⚙ PENGATURAN</span>
+        <button id="btnCloseSettings" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span class="field-label">// GEMINI API KEY</span>
+          <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel API key Gemini di sini (kosongkan jika tidak ingin mengganti)">
+          <span class="field-hint" id="keyHint">Belum ada key tersimpan.</span>
+        </label>
+        <label class="field">
+          <span class="field-label">// MODEL GEMINI</span>
+          <select id="model"></select>
+          <span class="field-hint">Jika model error/limit, aplikasi otomatis mencoba model cadangan di daftar ini.</span>
+        </label>
+        <label class="field">
+          <span class="field-label">// AI GRATIS LOKAL (OLLAMA)</span>
+          <select id="aiProvider">
+            <option value="auto">Otomatis — Ollama jika aktif, Gemini jika ada key</option>
+            <option value="ollama">Ollama lokal saja</option>
+            <option value="gemini">Gemini saja</option>
+            <option value="demo">Mode demo bawaan</option>
+          </select>
+          <input id="ollamaModel" type="text" maxlength="100" value="llama3.2" placeholder="Nama model Ollama">
+          <span class="field-hint" id="ollamaHint">Memeriksa Ollama lokal…</span>
+        </label>
+        <label class="field">
+          <span class="field-label">// TOKEN AI PER 5 JAM</span>
+          <input id="tokenLimit" type="number" min="1" max="200" step="1" value="20">
+          <span class="field-hint">Batas panggilan AI (buat 3 ide = 1 token, susun naskah pratinjau = 1 token) dalam jendela 5 jam. Jika token habis, tunggu hingga token kembali otomatis.</span>
+        </label>
+        <div class="settings-token-line" id="settingsTokenInfo"></div>
+        <div class="field">
+          <span class="field-label">// PRODUKSI 1080P</span>
+          <div class="field-hint" id="systemInfo">Memeriksa Blender, FFmpeg, CPU, RAM, GPU dan ruang penyimpanan…</div>
+          <div class="field-hint" id="exportInfo">Perkiraan bitrate: —</div>
+        </div>
+        <label class="field">
+          <span class="field-label">// WATERMARK VIDEO</span>
+          <select id="watermarkEnabled">
+            <option value="1">Aktif — animasi halus</option>
+            <option value="0">Nonaktif</option>
+          </select>
+          <input id="watermarkText" type="text" maxlength="80" value="Sovereign Studio" placeholder="Teks watermark">
+        </label>
+        <div class="settings-grid">
+          <label class="field">
+            <span class="field-label">// POSISI WATERMARK</span>
+            <select id="watermarkPosition">
+              <option value="bottom-right">Pojok kanan bawah</option>
+              <option value="bottom-left">Pojok kiri bawah</option>
+              <option value="top-left">Pojok kiri atas</option>
+              <option value="top-right">Pojok kanan atas</option>
+              <option value="center">Tengah</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">// OPACITY WATERMARK</span>
+            <input id="watermarkOpacity" type="number" min="0.05" max="1" step="0.05" value="0.42">
+          </label>
+        </div>
+        <button id="btnThemeAssets" class="btn btn-ghost" type="button">▦ BUAT GAMBAR 32 GAYA</button>
+        <div class="field-hint">
+          API key gratis dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
+          Key disimpan hanya di <code>config.json</code> lokal dan tidak pernah ditampilkan penuh.
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnClearKey" class="btn btn-danger" type="button">HAPUS KEY</button>
+        <span class="grow"></span>
+        <button id="btnSaveSettings" class="btn btn-primary" type="button">SIMPAN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
