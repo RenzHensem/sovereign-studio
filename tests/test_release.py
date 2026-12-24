@@ -27,7 +27,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertIn("Sovereign Studio", data["name"])
 
     def test_launcher_files_exist(self):
-        for name in ("app.py", "server.py", "studio.py", "run.bat", "stop.bat"):
+        for name in ("app.py", "server.py", "studio.py", "run.bat", "run-lan.bat", "stop.bat"):
             self.assertTrue((BASE / name).is_file(), name)
 
 

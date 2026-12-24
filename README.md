@@ -10,22 +10,27 @@ untuk membuat konten dasar. Gemini tetap tersedia sebagai opsi opsional.
 
 ## Versi mobile dan akses LAN
 
-Interface otomatis menyesuaikan layar tablet dan smartphone. Untuk membuka aplikasi dari
-perangkat lain pada jaringan Wi-Fi yang sama, jalankan server dengan:
+Interface otomatis menyesuaikan layar tablet dan smartphone. Untuk membuka aplikasi di
+browser ponsel pada Wi-Fi privat yang sama, pastikan server desktop berhenti lalu klik dua
+kali `run-lan.bat`. Mode ini memakai port 8770, membuka server di jaringan lokal, dan
+mewajibkan akun dengan kata sandi minimal 12 karakter. Data akun disimpan di
+`data/lan-auth.sqlite`; proyek, pengaturan, dan hasil render tiap akun dipisahkan. Jika
+port sedang terpakai, jalankan `stop.bat`, lalu coba `run-lan.bat` lagi.
 
-```bat
-set SOVEREIGN_STUDIO_HOST=0.0.0.0
-python app.py
-```
+Cari alamat IPv4 PC dengan menjalankan `ipconfig`, lalu buka `http://IP-PC:8770/` di browser
+ponsel dan buat akun. Biarkan jendela terminal `run-lan.bat` tetap terbuka saat digunakan.
+Jika Windows Firewall bertanya, izinkan Python hanya pada jaringan **Private**.
+`stop.bat` menghentikan server lokal maupun LAN.
 
-Kemudian buka `http://IP-PC:8770/` dari perangkat mobile. Hanya aktifkan akses LAN pada
-jaringan yang Anda percayai. Versi PWA dapat dipasang dari browser mobile yang mendukung
-menu **Tambahkan ke layar utama**.
+**Peringatan:** mode LAN memakai HTTP tanpa enkripsi. Gunakan hanya di Wi-Fi rumah/pribadi
+yang Anda percaya; jangan gunakan Wi-Fi publik, jangan aktifkan port forwarding router,
+dan jangan bagikan alamat server ke jaringan yang tidak dipercaya. Server dan render tetap
+berjalan di PC pengguna. Jalankan `run.bat` untuk mode desktop biasa yang hanya dapat
+diakses dari PC itu sendiri.
 
-Launcher PC/laptop selalu menjalankan server dan render di komputer itu sendiri; tidak
-mengalihkan pekerjaan ke cloud. APK Android menerima URL HTTPS backend publik. Untuk
-mengakses server PC lokal dari ponsel, gunakan browser ponsel pada jaringan Wi-Fi tepercaya
-dengan URL `http://IP-PC:8770/` (lihat cara akses LAN di atas).
+Mode browser LAN ini tidak mengubah APK Android: APK tetap hanya menerima backend HTTPS.
+Untuk memakai server lokal dari ponsel tanpa menyiapkan sertifikat HTTPS, gunakan browser
+ponsel pada Wi-Fi privat yang sama.
 
 Versi proyek ini mendukung pratinjau dan render 1920×1080, 24 FPS, durasi 1–30 menit,
 serta batas export 300 MB. Kalkulasi bitrate otomatis memakai ruang untuk audio AAC

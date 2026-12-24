@@ -21,12 +21,18 @@ import server
 
 APP_ID = server.APP_ID
 DATA_DIR = Path(server.studio.DATA_DIR)
-PID_PATH = DATA_DIR / "server.pid"
-LOG_PATH = DATA_DIR / "server.log"
-LOCK_PATH = DATA_DIR / "server.lock"
+LOG_PATH = DATA_DIR / ("server-lan.log" if os.environ.get("SOVEREIGN_STUDIO_LAN") == "1" else "server.log")
 WINDOW_SIZE = "1280,900"
-PROFILE_DIR = DATA_DIR / "app_profile"
 _LOCK_HANDLE = None
+
+
+def _lan_mode():
+    return os.environ.get("SOVEREIGN_STUDIO_LAN", "").strip() == "1"
+
+
+def _state_paths():
+    suffix = "-lan" if _lan_mode() else ""
+    return DATA_DIR / ("server%s.pid" % suffix), DATA_DIR / ("server%s.lock" % suffix)
 
 
 def _log(line):
@@ -38,11 +44,13 @@ def _log(line):
         pass
 
 
-def _health(port, timeout=1.0):
+def _health(port, timeout=1.0, expected_mode=None):
     try:
         with urllib.request.urlopen("http://127.0.0.1:%d/api/health" % port, timeout=timeout) as r:
             data = json.loads(r.read().decode("utf-8"))
-        return data.get("app") == APP_ID
+        return data.get("app") == APP_ID and (
+            expected_mode is None or data.get("network_mode") == expected_mode
+        )
     except Exception:
         return False
 
@@ -51,9 +59,10 @@ def _acquire_lock():
     # One launcher instance per data dir; a second run exits instead of opening
     # another port, even when both are double-clicked at the same moment.
     global _LOCK_HANDLE
+    _, lock_path = _state_paths()
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        f = open(LOCK_PATH, "a+")
+        f = open(lock_path, "a+")
     except OSError:
         return True
     try:
@@ -83,13 +92,15 @@ def _port_open(port, timeout=0.1):
 
 
 def _is_app(port):
-    return _port_open(port) and _health(port)
+    mode = "lan" if _lan_mode() else "local"
+    return _port_open(port) and _health(port, expected_mode=mode)
 
 
 def find_running():
     candidates = []
+    pid_path, _ = _state_paths()
     try:
-        info = json.loads(PID_PATH.read_text(encoding="utf-8"))
+        info = json.loads(pid_path.read_text(encoding="utf-8"))
         candidates.append(int(info.get("port") or 8770))
     except Exception:
         pass
@@ -135,8 +146,9 @@ def open_app_window(url):
         return
     exe = find_browser()
     if exe:
+        profile_dir = DATA_DIR / ("app_profile_lan" if _lan_mode() else "app_profile")
         try:
-            PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+            profile_dir.mkdir(parents=True, exist_ok=True)
         except OSError:
             pass
         # A dedicated profile keeps the window flags (autoplay, language) active
@@ -145,7 +157,7 @@ def open_app_window(url):
             exe,
             "--app=%s" % url,
             "--window-size=%s" % WINDOW_SIZE,
-            "--user-data-dir=%s" % str(PROFILE_DIR),
+            "--user-data-dir=%s" % str(profile_dir),
             "--autoplay-policy=no-user-gesture-required",
             "--no-first-run",
             "--no-default-browser-check",
@@ -188,11 +200,15 @@ def main():
         httpd, port = server.create_server()
     except Exception as e:
         _log("launcher error: %r" % (e,))
-        return
+        if _lan_mode():
+            print("Mode LAN gagal dimulai: %s" % e, file=sys.stderr)
+            return 1
+        return 0
     url = "http://127.0.0.1:%d/" % port
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        PID_PATH.write_text(json.dumps({"pid": os.getpid(), "port": port}), encoding="utf-8")
+        pid_path, _ = _state_paths()
+        pid_path.write_text(json.dumps({"pid": os.getpid(), "port": port}), encoding="utf-8")
     except OSError:
         pass
     _log("started on %s (pid %d)" % (url, os.getpid()))
@@ -214,10 +230,11 @@ def main():
     finally:
         httpd.server_close()
         try:
-            PID_PATH.unlink()
+            pid_path, _ = _state_paths()
+            pid_path.unlink()
         except OSError:
             pass
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)

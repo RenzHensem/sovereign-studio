@@ -274,7 +274,16 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/health":
                 auth.check_database()
-                return self.send_json({"ok": True, "app": APP_ID})
+                address = self.server.server_address[0]
+                try:
+                    is_loopback = ipaddress.ip_address(address).is_loopback
+                except ValueError:
+                    is_loopback = address.lower() == "localhost"
+                return self.send_json({
+                    "ok": True,
+                    "app": APP_ID,
+                    "network_mode": "local" if is_loopback else "lan",
+                })
             if path == "/api/bootstrap":
                 return self.send_json({"ok": True, **studio.bootstrap()})
             if path == "/api/projects":
@@ -574,6 +583,17 @@ class StudioHTTPServer(ThreadingHTTPServer):
 
 
 def create_server(preferred_port=None):
+    lan_mode = os.environ.get("SOVEREIGN_STUDIO_LAN", "").strip() == "1"
+    host = os.environ.get("SOVEREIGN_STUDIO_HOST") or "127.0.0.1"
+    if lan_mode:
+        if host in ("127.0.0.1", "::1", "localhost"):
+            raise RuntimeError("Mode LAN memerlukan SOVEREIGN_STUDIO_HOST=0.0.0.0.")
+        if not auth.enabled():
+            raise RuntimeError("Mode LAN memerlukan autentikasi.")
+        database_url = os.environ.get("DATABASE_URL", "").strip()
+        database_path = database_url[len("sqlite:///"):].strip() if database_url.startswith("sqlite:///") else ""
+        if not database_path or database_path == ":memory:":
+            raise RuntimeError("Mode LAN memerlukan DATABASE_URL SQLite lokal yang persisten.")
     auth.initialize()
     studio.ensure_dirs()
     port = preferred_port or int(
@@ -581,9 +601,8 @@ def create_server(preferred_port=None):
         or os.environ.get("SOVEREIGN_STUDIO_PORT")
         or 8770
     )
-    host = os.environ.get("SOVEREIGN_STUDIO_HOST") or "127.0.0.1"
     last_err = None
-    for p in range(port, port + 30):
+    for p in range(port, port + (1 if lan_mode else 30)):
         try:
             srv = StudioHTTPServer((host, p), Handler)
             try:

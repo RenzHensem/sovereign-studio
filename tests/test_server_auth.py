@@ -12,6 +12,44 @@ import studio
 
 
 class ServerAuthTests(unittest.TestCase):
+    def test_lan_health_and_account_registration(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = os.path.join(temp_dir, "auth.sqlite")
+            env = {
+                "SOVEREIGN_STUDIO_LAN": "1",
+                "SOVEREIGN_STUDIO_HOST": "0.0.0.0",
+                "SOVEREIGN_STUDIO_AUTH_REQUIRED": "1",
+                "DATABASE_URL": "sqlite:///" + db_path.replace("\\", "/"),
+            }
+            with patch.dict(os.environ, env, clear=False), patch.object(studio, "DATA_DIR", temp_dir):
+                auth.initialize()
+                httpd = server.StudioHTTPServer(("0.0.0.0", 0), server.Handler)
+                thread = threading.Thread(target=httpd.serve_forever)
+                thread.start()
+                connection = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+                try:
+                    connection.request("GET", "/api/health")
+                    response = connection.getresponse()
+                    health = json.loads(response.read())
+                    self.assertEqual(health["network_mode"], "lan")
+
+                    connection.request("GET", "/api/projects")
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 401)
+                    response.read()
+
+                    body = json.dumps({"email": "lan@example.com", "password": "correct-horse-battery"})
+                    connection.request("POST", "/api/auth/register", body, {"Content-Type": "application/json"})
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertIsNotNone(response.getheader("Set-Cookie"))
+                    response.read()
+                finally:
+                    connection.close()
+                    httpd.shutdown()
+                    httpd.server_close()
+                    thread.join(timeout=10)
+
     def test_api_requires_session_and_csrf_and_scopes_settings(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             db_path = os.path.join(temp_dir, "auth.sqlite")
