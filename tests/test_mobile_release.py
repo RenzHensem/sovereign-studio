@@ -30,8 +30,11 @@ class MobileReleaseTests(unittest.TestCase):
         text = policy.read_text(encoding="utf-8")
         self.assertIn('"https".equalsIgnoreCase(scheme)', text)
         self.assertIn('uri.getPort() != 8770', text)
-        self.assertIn('return isPrivateIpv4(host)', text)
+        self.assertIn('return isAllowedLocalHttp(uri)', text)
+        self.assertIn('isPrivateIpv4(host)', text)
         self.assertIn('octets[0] == 192 && octets[1] == 168', text)
+        self.assertIn('isAllowedLocalHttp(current)', text)
+        self.assertIn('file:///android_asset/offline.html', text)
 
     def test_offline_assets_exist(self):
         self.assertTrue((ANDROID / "assets" / "offline.html").is_file())

@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !ServerUrlPolicy.isAllowed(request.getUrl().toString());
+                return !ServerUrlPolicy.mayNavigate(view.getUrl(), request.getUrl().toString());
             }
 
             @Override
@@ -68,21 +68,17 @@ public class MainActivity extends Activity {
 
     public final class PublicUrlBridge {
         @JavascriptInterface
-        public void setPublicUrl(String publicUrl) {
-            if (publicUrl == null) return;
-            String value = publicUrl.trim();
-            if (!ServerUrlPolicy.isAllowed(value)) return;
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(PUBLIC_URL_KEY, value)
-                    .apply();
-        }
-
-        @JavascriptInterface
         public void openPublicUrl(String publicUrl) {
             if (publicUrl == null) return;
             String value = publicUrl.trim();
             if (!ServerUrlPolicy.isAllowed(value)) return;
-            runOnUiThread(() -> webView.loadUrl(value));
+            runOnUiThread(() -> {
+                if (!"file:///android_asset/offline.html".equals(webView.getUrl())) return;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString(PUBLIC_URL_KEY, value)
+                        .apply();
+                webView.loadUrl(value);
+            });
         }
     }
 

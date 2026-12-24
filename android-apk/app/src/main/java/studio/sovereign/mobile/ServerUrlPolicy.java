@@ -7,25 +7,46 @@ final class ServerUrlPolicy {
     private ServerUrlPolicy() {}
 
     static boolean isAllowed(String value) {
-        if (value == null) return false;
+        URI uri = parse(value);
+        if (uri == null) return false;
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || host == null || uri.getRawUserInfo() != null) return false;
+        if ("https".equalsIgnoreCase(scheme)) return true;
+        return isAllowedLocalHttp(uri);
+    }
+
+    static boolean mayNavigate(String currentUrl, String targetUrl) {
+        if (!isAllowed(targetUrl)) return false;
+        URI target = parse(targetUrl);
+        if (target == null || !"http".equalsIgnoreCase(target.getScheme())) return true;
+        if ("file:///android_asset/offline.html".equals(currentUrl)) return true;
+        URI current = parse(currentUrl);
+        return current != null
+                && isAllowedLocalHttp(current)
+                && current.getHost().equalsIgnoreCase(target.getHost())
+                && current.getPort() == target.getPort();
+    }
+
+    private static URI parse(String value) {
+        if (value == null) return null;
         try {
-            URI uri = new URI(value.trim());
-            String scheme = uri.getScheme();
-            String host = uri.getHost();
-            if (scheme == null || host == null || uri.getRawUserInfo() != null) return false;
-            if ("https".equalsIgnoreCase(scheme)) return true;
-            if (!"http".equalsIgnoreCase(scheme)
-                    || uri.getPort() != 8770
-                    || uri.getRawQuery() != null
-                    || uri.getRawFragment() != null) {
-                return false;
-            }
-            String path = uri.getRawPath();
-            if (path != null && !path.isEmpty() && !"/".equals(path)) return false;
-            return isPrivateIpv4(host);
+            return new URI(value.trim());
         } catch (URISyntaxException e) {
-            return false;
+            return null;
         }
+    }
+
+    private static boolean isAllowedLocalHttp(URI uri) {
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || host == null || uri.getRawUserInfo() != null
+                || !"http".equalsIgnoreCase(scheme)
+                || uri.getPort() != 8770
+                || uri.getRawQuery() != null
+                || uri.getRawFragment() != null) return false;
+        String path = uri.getRawPath();
+        return (path == null || path.isEmpty() || "/".equals(path)) && isPrivateIpv4(host);
     }
 
     private static boolean isPrivateIpv4(String host) {

@@ -31,7 +31,10 @@ diakses dari PC itu sendiri.
 APK Android juga dapat disambungkan ke server lokal: masukkan `http://IP-PC:8770` di layar
 hubungkan server, dengan ponsel dan PC pada Wi-Fi privat yang sama. APK membatasi HTTP ke
 alamat IPv4 privat pada port 8770; HTTPS tetap tersedia untuk backend publik. Koneksi HTTP
-tidak terenkripsi, jadi jangan gunakan pada Wi-Fi publik.
+tidak terenkripsi, jadi jangan gunakan pada Wi-Fi publik. Jika server berjalan di PC Anda,
+server berhenti saat PC dimatikan atau kehilangan internet. Agar APK tetap online saat PC
+mati, backend harus dipindahkan ke mesin lain yang selalu hidup (misalnya layanan cloud
+berbayar); tunnel saja tidak membuat PC yang mati tetap menjalankan server.
 
 Versi proyek ini mendukung pratinjau dan render 1920×1080, 24 FPS, durasi 1–30 menit,
 serta batas export 300 MB. Kalkulasi bitrate otomatis memakai ruang untuk audio AAC

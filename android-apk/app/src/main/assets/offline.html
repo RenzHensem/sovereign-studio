@@ -34,11 +34,17 @@
         ||(octets[0]===172&&octets[1]>=16&&octets[1]<=31)
         ||(octets[0]===192&&octets[1]===168);
     }
+    function isHttpsUrl(value){
+      try{
+        var url=new URL(value);
+        return url.protocol==='https:'&&!url.username&&!url.password;
+      }catch(e){return false}
+    }
     function connect(){
       var u=document.getElementById('publicUrl').value.trim();
-      if(!/^https:\\/\\//i.test(u)&&!isPrivateLanUrl(u)){document.getElementById('status').textContent='Masukkan URL HTTPS atau IP privat PC dengan port 8770 (misalnya http://192.168.1.10:8770).';return}
+      if(!isHttpsUrl(u)&&!isPrivateLanUrl(u)){document.getElementById('status').textContent='Masukkan URL HTTPS atau IP privat PC dengan port 8770 (misalnya http://192.168.1.10:8770).';return}
       if(/^http:\\/\\//i.test(u)){document.getElementById('status').textContent='Koneksi lokal HTTP tidak terenkripsi. Pastikan ponsel dan PC berada di Wi-Fi privat yang Anda percaya.'}
-      if(window.SovereignAndroid){SovereignAndroid.setPublicUrl(u);SovereignAndroid.openPublicUrl(u)}
+      if(window.SovereignAndroid){SovereignAndroid.openPublicUrl(u)}
     }
   </script>
 </body>
