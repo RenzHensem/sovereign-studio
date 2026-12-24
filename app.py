@@ -12,7 +12,6 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlsplit
 
 BASE = Path(__file__).resolve().parent
 if str(BASE) not in sys.path:
@@ -165,46 +164,7 @@ def open_app_window(url):
         _log("webbrowser.open failed: %r" % (e,))
 
 
-def _configured_public_url():
-    value = os.environ.get("SOVEREIGN_STUDIO_PUBLIC_URL", "").strip()
-    if not value:
-        try:
-            value = (DATA_DIR / "public_url.txt").read_text(encoding="utf-8").strip()
-        except FileNotFoundError:
-            return ""
-        except OSError as exc:
-            raise ValueError("Tidak dapat membaca data/public_url.txt") from exc
-    if not value:
-        return ""
-    try:
-        parsed = urlsplit(value)
-        hostname = parsed.hostname
-        parsed.port
-    except ValueError as exc:
-        raise ValueError("URL server publik tidak valid") from exc
-    if (
-        parsed.scheme.lower() != "https"
-        or not hostname
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
-        or any(char.isspace() for char in value)
-    ):
-        raise ValueError("URL server publik harus berupa URL HTTPS tanpa kredensial")
-    return value.rstrip("/")
-
-
 def main():
-    try:
-        public_url = _configured_public_url()
-    except ValueError as e:
-        _log("launcher error: %s" % e)
-        return
-    if public_url:
-        _log("opening public server at %s" % public_url)
-        open_app_window(public_url)
-        return
     try:
         port = find_running()
         if port:
