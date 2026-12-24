@@ -5,6 +5,7 @@
 
   const state = {
     boot: null,
+    auth: { enabled: false, user: null, csrf: "", registering: false },
     mode: "video",
     menuOpen: true,
     resultSlides: [],
@@ -61,6 +62,10 @@
   async function api(path, opts) {
     opts = opts || {};
     const init = { method: opts.method || "GET", headers: {} };
+    init.credentials = "same-origin";
+    if (init.method !== "GET" && state.auth.csrf) {
+      init.headers["X-CSRF-Token"] = state.auth.csrf;
+    }
     if (opts.body !== undefined && init.method !== "GET") {
       init.headers["Content-Type"] = "application/json";
       init.body = typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body);
@@ -69,7 +74,7 @@
     try {
       resp = await fetch(path, init);
     } catch (e) {
-      const err = new Error("Tidak bisa terhubung ke server lokal.");
+      const err = new Error("Tidak bisa terhubung ke server.");
       err.data = null;
       throw err;
     }
@@ -83,6 +88,13 @@
       const err = new Error((data && data.error) || "Permintaan gagal (HTTP " + resp.status + ")");
       err.data = data;
       err.status = resp.status;
+      if (resp.status === 401 && state.auth.enabled && !path.startsWith("/api/auth/")) {
+        state.auth.user = null;
+        state.auth.csrf = "";
+        $("authUser").classList.add("hidden");
+        $("btnLogout").classList.add("hidden");
+        showAuthModal();
+      }
       throw err;
     }
     return data;
@@ -1626,6 +1638,10 @@
   // ------------------------------------------------------------ events
 
   function bindEvents() {
+    $("authForm").addEventListener("submit", submitAuth);
+    $("authModeSwitch").addEventListener("click", toggleAuthMode);
+    $("btnLogout").addEventListener("click", logout);
+
     // main menu
     $("modeVideo").addEventListener("click", () => openMode("video"));
     $("modeImage").addEventListener("click", () => openMode("image"));
@@ -1867,9 +1883,58 @@
     }, true);
   }
 
-  async function init() {
-    runIntro();
-    bindEvents();
+  function showAuthModal() {
+    $("authModal").classList.remove("hidden");
+    $("authEmail").focus();
+  }
+
+  function toggleAuthMode() {
+    state.auth.registering = !state.auth.registering;
+    $("authTitle").textContent = state.auth.registering ? "BUAT AKUN SOVEREIGN STUDIO" : "MASUK KE SOVEREIGN STUDIO";
+    $("authSubmit").textContent = state.auth.registering ? "BUAT AKUN" : "MASUK";
+    $("authModeSwitch").textContent = state.auth.registering ? "SUDAH PUNYA AKUN?" : "BUAT AKUN";
+    $("authPassword").setAttribute("autocomplete", state.auth.registering ? "new-password" : "current-password");
+    $("authError").classList.add("hidden");
+  }
+
+  async function submitAuth(event) {
+    event.preventDefault();
+    const button = $("authSubmit");
+    button.disabled = true;
+    $("authError").classList.add("hidden");
+    try {
+      const endpoint = state.auth.registering ? "/api/auth/register" : "/api/auth/login";
+      const data = await api(endpoint, {
+        method: "POST",
+        body: { email: $("authEmail").value.trim(), password: $("authPassword").value },
+      });
+      state.auth.user = data.user;
+      state.auth.csrf = data.csrf || "";
+      $("authPassword").value = "";
+      $("authModal").classList.add("hidden");
+      $("authUser").textContent = data.user.email;
+      $("authUser").classList.remove("hidden");
+      $("btnLogout").classList.remove("hidden");
+      await loadStudio();
+    } catch (err) {
+      $("authError").textContent = err.message || "Tidak dapat masuk.";
+      $("authError").classList.remove("hidden");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function logout() {
+    try {
+      await api("/api/auth/logout", { method: "POST", body: {} });
+      window.location.reload();
+    } catch (err) {
+      handleApiError(err);
+    }
+  }
+
+  async function loadStudio() {
+    if (state.tokenTicker) clearInterval(state.tokenTicker);
     try {
       const data = await api("/api/bootstrap");
       applyBootstrap(data);
@@ -1878,6 +1943,29 @@
       toast("Gagal memuat aplikasi: " + err.message, "err");
     }
     state.tokenTicker = setInterval(updateTokenCountdown, 10000);
+  }
+
+  async function init() {
+    runIntro();
+    bindEvents();
+    try {
+      const authData = await api("/api/auth/me");
+      state.auth.enabled = !!authData.enabled;
+      state.auth.user = authData.user || null;
+      state.auth.csrf = authData.csrf || "";
+      if (state.auth.enabled && !state.auth.user) {
+        showAuthModal();
+        return;
+      }
+      if (state.auth.user) {
+        $("authUser").textContent = state.auth.user.email;
+        $("authUser").classList.remove("hidden");
+        $("btnLogout").classList.remove("hidden");
+      }
+      await loadStudio();
+    } catch (err) {
+      toast("Gagal memuat aplikasi: " + err.message, "err");
+    }
   }
 
   init();

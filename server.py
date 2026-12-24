@@ -1,12 +1,16 @@
+import hmac
+import ipaddress
 import json
 import mimetypes
 import os
 import re
 import socket
 import threading
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
+import auth
 import studio
 
 STATIC_DIR = os.path.join(studio.APP_DIR, "static")
@@ -31,20 +35,130 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def send_json(self, obj, status=200):
+    def send_json(self, obj, status=200, headers=None):
         body = _json_bytes(obj)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
-    def send_error_json(self, status, message):
-        self.send_json({"ok": False, "error": message}, status)
+    def send_error_json(self, status, message, headers=None):
+        self.send_json({"ok": False, "error": message}, status, headers=headers)
+
+    def _session_token(self):
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            return ""
+        morsel = cookie.get("sovereign_session")
+        return morsel.value if morsel else ""
+
+    def _session_cookie(self, token="", clear=False):
+        parts = ["sovereign_session=" + token, "Path=/", "HttpOnly", "SameSite=Lax"]
+        if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower() == "https":
+            parts.append("Secure")
+        if clear:
+            parts.append("Max-Age=0")
+        else:
+            parts.append("Max-Age=%d" % auth.SESSION_TTL_SECONDS)
+        return "; ".join(parts)
+
+    def _run_authenticated(self, handler, mutating=False):
+        if not auth.enabled():
+            return handler()
+        try:
+            session = auth.get_session(self._session_token())
+        except Exception as exc:
+            if auth.is_database_error(exc):
+                return self.send_error_json(503, "Penyimpanan akun sedang tidak tersedia.")
+            raise
+        if not session:
+            self.close_connection = True
+            return self.send_error_json(401, "Silakan masuk untuk melanjutkan.", {"Connection": "close"})
+        if mutating and not hmac.compare_digest(self.headers.get("X-CSRF-Token", ""), session["csrf"]):
+            self.close_connection = True
+            return self.send_error_json(403, "Token keamanan permintaan tidak valid.", {"Connection": "close"})
+        context_token = studio.set_user_context(session["id"])
+        try:
+            return handler()
+        finally:
+            studio.reset_user_context(context_token)
+
+    def _auth_me(self):
+        try:
+            session = auth.get_session(self._session_token()) if auth.enabled() else None
+        except Exception as exc:
+            if auth.is_database_error(exc):
+                return self.send_error_json(503, "Penyimpanan akun sedang tidak tersedia.")
+            raise
+        return self.send_json({
+            "ok": True,
+            "enabled": auth.enabled(),
+            "user": {"id": session["id"], "email": session["email"]} if session else None,
+            "csrf": session["csrf"] if session else "",
+        })
+
+    def _auth_submit(self, path):
+        if not auth.enabled():
+            return self.send_error_json(404, "Autentikasi tidak diaktifkan.")
+        try:
+            data = self.read_json()
+        except ValueError as exc:
+            return self.send_error_json(400, str(exc))
+        forwarded_ip = self.headers.get("X-Forwarded-For", "").split(",", 1)[0].strip()
+        try:
+            remote_ip = str(ipaddress.ip_address(forwarded_ip))
+        except ValueError:
+            remote_ip = self.client_address[0]
+        email = str(data.get("email") or "").strip().lower()
+        is_register = path.endswith("/register")
+        rate_key = ("register:" + remote_ip) if is_register else ("login:" + remote_ip + ":" + email)
+        limit = auth.rate_limit_remaining(rate_key, maximum=3 if is_register else 10,
+                                          window_seconds=3600 if is_register else 900)
+        if limit:
+            return self.send_error_json(429, "Terlalu banyak percobaan. Coba lagi nanti.", {"Retry-After": str(limit)})
+        if is_register:
+            auth.record_auth_attempt(rate_key)
+        try:
+            if is_register:
+                user, token, csrf = auth.register(data.get("email"), data.get("password"))
+            else:
+                user, token, csrf = auth.login(data.get("email"), data.get("password"))
+        except ValueError as exc:
+            if not is_register:
+                auth.record_auth_attempt(rate_key)
+            return self.send_error_json(400 if path.endswith("/register") else 401, str(exc))
+        except Exception as exc:
+            if auth.is_database_error(exc):
+                return self.send_error_json(503, "Penyimpanan akun sedang tidak tersedia.")
+            raise
+        if not is_register:
+            auth.clear_auth_attempts(rate_key)
+        return self.send_json(
+            {"ok": True, "user": user, "csrf": csrf},
+            headers={"Set-Cookie": self._session_cookie(token)},
+        )
+
+    def _auth_logout(self):
+        if auth.enabled():
+            try:
+                auth.revoke_session(self._session_token())
+            except Exception as exc:
+                if auth.is_database_error(exc):
+                    return self.send_error_json(503, "Penyimpanan akun sedang tidak tersedia.")
+                raise
+        return self.send_json(
+            {"ok": True},
+            headers={"Set-Cookie": self._session_cookie(clear=True)},
+        )
 
     def read_json(self):
         try:
@@ -104,7 +218,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(length))
         if status == 206:
             self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
-        self.send_header("Cache-Control", "no-store" if path.lower().endswith(".mp4") else "public, max-age=30")
+        if auth.enabled():
+            self.send_header("Cache-Control", "private, no-store")
+        else:
+            self.send_header("Cache-Control", "no-store" if path.lower().endswith(".mp4") else "public, max-age=30")
         if download_name:
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''%s" % quote(download_name))
         self.end_headers()
@@ -135,6 +252,14 @@ class Handler(BaseHTTPRequestHandler):
         self.serve_file(full)
 
     def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/api/auth/me":
+            return self._auth_me()
+        if path in ("/", "/index.html", "/favicon.ico", "/api/health") or path.startswith("/static/"):
+            return self._handle_get()
+        return self._run_authenticated(self._handle_get)
+
+    def _handle_get(self):
         parsed = urlparse(self.path)
         path = parsed.path
         try:
@@ -148,6 +273,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             if path == "/api/health":
+                auth.check_database()
                 return self.send_json({"ok": True, "app": APP_ID})
             if path == "/api/bootstrap":
                 return self.send_json({"ok": True, **studio.bootstrap()})
@@ -194,18 +320,18 @@ class Handler(BaseHTTPRequestHandler):
                 if len(parts) == 3:
                     if parts[1] != "slides" or not re.match(r"^slide_\d{3,4}\.jpg$", parts[2]):
                         return self.send_error_json(404, "File tidak ditemukan")
-                    full = os.path.join(studio.PROJECTS_DIR, pid, "slides", parts[2])
+                    full = os.path.join(studio.projects_dir(), pid, "slides", parts[2])
                     name = parts[2]
                 else:
                     name = unquote(parts[1])
                     if name not in MEDIA_FILES:
                         return self.send_error_json(404, "File tidak ditemukan")
-                    full = os.path.join(studio.PROJECTS_DIR, pid, name)
+                    full = os.path.join(studio.projects_dir(), pid, name)
                 download = None
                 if "download=1" in (parsed.query or ""):
                     title = pid
                     try:
-                        with open(os.path.join(studio.PROJECTS_DIR, pid, "meta.json"), "r", encoding="utf-8") as f:
+                        with open(os.path.join(studio.projects_dir(), pid, "meta.json"), "r", encoding="utf-8") as f:
                             title = json.load(f).get("title") or pid
                     except (OSError, ValueError):
                         pass
@@ -219,6 +345,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error_json(500, "%s: %s" % (type(e).__name__, e))
 
     def do_POST(self):
+        path = urlparse(self.path).path
+        if path in ("/api/auth/login", "/api/auth/register"):
+            return self._auth_submit(path)
+        if path == "/api/auth/logout":
+            return self._run_authenticated(self._auth_logout, mutating=True)
+        return self._run_authenticated(self._handle_post, mutating=True)
+
+    def _handle_post(self):
         parsed = urlparse(self.path)
         path = parsed.path
         try:
@@ -252,6 +386,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error_json(500, "%s: %s" % (type(e).__name__, e))
 
     def do_PUT(self):
+        return self._run_authenticated(self._handle_put, mutating=True)
+
+    def _handle_put(self):
         if urlparse(self.path).path == "/api/config":
             try:
                 return self._post_config()
@@ -262,6 +399,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_error_json(404, "Tidak ditemukan")
 
     def do_DELETE(self):
+        return self._run_authenticated(self._handle_delete, mutating=True)
+
+    def _handle_delete(self):
         path = urlparse(self.path).path
         try:
             if path.startswith("/api/projects/"):
@@ -397,7 +537,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post_blender_preview(self):
         data = self.read_json()
-        output_dir = os.path.join(studio.PROJECTS_DIR, "_blender_preview")
+        output_dir = os.path.join(studio.projects_dir(), "_blender_preview")
         try:
             result = studio.render_preview(output_dir, 1920, 1080, 24)
         except Exception as e:
@@ -422,8 +562,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error_json(400, str(e))
         job = studio.create_job(params)
         studio.job_log(job, "Job dibuat, menunggu antrean.")
-        t = threading.Thread(target=studio.run_job, args=(job, params), daemon=True)
-        t.start()
+        studio.start_job(job, params)
         return self.send_json({"ok": True, "job": studio.job_snapshot(job)})
 
 
@@ -435,13 +574,23 @@ class StudioHTTPServer(ThreadingHTTPServer):
 
 
 def create_server(preferred_port=None):
+    auth.initialize()
     studio.ensure_dirs()
-    port = preferred_port or int(os.environ.get("SOVEREIGN_STUDIO_PORT") or 8770)
+    port = preferred_port or int(
+        os.environ.get("PORT")
+        or os.environ.get("SOVEREIGN_STUDIO_PORT")
+        or 8770
+    )
     host = os.environ.get("SOVEREIGN_STUDIO_HOST") or "127.0.0.1"
     last_err = None
     for p in range(port, port + 30):
         try:
             srv = StudioHTTPServer((host, p), Handler)
+            try:
+                studio.recover_queued_jobs()
+            except Exception:
+                srv.server_close()
+                raise
             return srv, p
         except OSError as e:
             last_err = e

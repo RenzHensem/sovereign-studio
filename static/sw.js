@@ -1,4 +1,4 @@
-const CACHE = "sovereign-studio-v1";
+const CACHE = "sovereign-studio-v2";
 const SHELL = ["/", "/static/index.html", "/static/styles.css", "/static/app.js", "/static/logo_mark.png"];
 
 self.addEventListener("install", event => {

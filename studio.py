@@ -1,9 +1,11 @@
 import asyncio
 import base64
+import contextvars
 import io
 import json
 import math
 import os
+import queue
 import random
 import re
 import shutil
@@ -16,6 +18,7 @@ import uuid
 import wave
 from array import array
 
+import auth
 from core.compression import calculate_export_plan, verify_export
 from engine.system import detect_capabilities
 from blender_pipeline import render_preview
@@ -27,6 +30,41 @@ DATA_DIR = os.environ.get("SOVEREIGN_STUDIO_DATA") or os.path.join(APP_DIR, "dat
 PROJECTS_DIR = os.path.join(DATA_DIR, "projects")
 CONFIG_PATH = os.environ.get("SOVEREIGN_STUDIO_CONFIG") or os.path.join(APP_DIR, "config.json")
 PROJECTS_INDEX = os.path.join(DATA_DIR, "projects.json")
+_USER_CONTEXT = contextvars.ContextVar("sovereign_studio_user", default=None)
+
+
+def set_user_context(user_id):
+    if user_id is not None and not re.fullmatch(r"[a-f0-9]{32}", str(user_id)):
+        raise ValueError("ID pengguna tidak valid.")
+    return _USER_CONTEXT.set(user_id)
+
+
+def reset_user_context(token):
+    _USER_CONTEXT.reset(token)
+
+
+def current_user_id():
+    return _USER_CONTEXT.get()
+
+
+def data_dir():
+    user_id = current_user_id()
+    return os.path.join(DATA_DIR, "users", user_id) if user_id else DATA_DIR
+
+
+def projects_dir():
+    user_id = current_user_id()
+    return os.path.join(data_dir(), "projects") if user_id else PROJECTS_DIR
+
+
+def _config_path():
+    user_id = current_user_id()
+    return os.path.join(data_dir(), "config.json") if user_id else CONFIG_PATH
+
+
+def _projects_index_path():
+    user_id = current_user_id()
+    return os.path.join(data_dir(), "projects.json") if user_id else PROJECTS_INDEX
 
 DEFAULT_CONFIG = {
     "gemini_api_key": "",
@@ -269,6 +307,9 @@ _CFG_LOCK = threading.Lock()
 _JOBS_LOCK = threading.Lock()
 _PROJECTS_LOCK = threading.Lock()
 _TOKEN_LOCK = threading.Lock()
+_RENDER_WORKER_LOCK = threading.Lock()
+_RENDER_QUEUE = queue.Queue()
+_RENDER_WORKER = None
 _JOBS = {}
 
 
@@ -283,14 +324,14 @@ class TokenExhausted(RuntimeError):
 
 
 def ensure_dirs():
-    os.makedirs(PROJECTS_DIR, exist_ok=True)
+    os.makedirs(projects_dir(), exist_ok=True)
 
 
 def load_config():
     with _CFG_LOCK:
         cfg = dict(DEFAULT_CONFIG)
         try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            with open(_config_path(), "r", encoding="utf-8") as f:
                 saved = json.load(f)
             if isinstance(saved, dict):
                 for k in ("gemini_api_key", "gemini_model"):
@@ -323,8 +364,10 @@ def load_config():
                         cfg["token_limit"] = max(1, min(200, int(saved["token_limit"])))
                     except (TypeError, ValueError):
                         pass
-        except (OSError, ValueError):
+        except FileNotFoundError:
             pass
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("Tidak dapat membaca pengaturan Sovereign Studio.") from exc
     env_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if env_key:
         cfg["gemini_api_key"] = env_key
@@ -335,7 +378,7 @@ def save_config(new_cfg):
     with _CFG_LOCK:
         cfg = dict(DEFAULT_CONFIG)
         try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            with open(_config_path(), "r", encoding="utf-8") as f:
                 saved = json.load(f)
             if isinstance(saved, dict):
                 for k in ("gemini_api_key", "gemini_model"):
@@ -346,8 +389,10 @@ def save_config(new_cfg):
                         cfg["token_limit"] = max(1, min(200, int(saved["token_limit"])))
                     except (TypeError, ValueError):
                         pass
-        except (OSError, ValueError):
+        except FileNotFoundError:
             pass
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("Tidak dapat membaca pengaturan Sovereign Studio.") from exc
         for k in ("gemini_api_key", "gemini_model"):
             if k in new_cfg and isinstance(new_cfg[k], str):
                 cfg[k] = new_cfg[k].strip()
@@ -369,10 +414,12 @@ def save_config(new_cfg):
         if cfg.get("gemini_model") not in FALLBACK_MODELS:
             cfg["gemini_model"] = DEFAULT_CONFIG["gemini_model"]
         try:
-            with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            config_path = _config_path()
+            os.makedirs(os.path.dirname(config_path), exist_ok=True)
+            with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(cfg, f, ensure_ascii=False, indent=2)
-        except OSError:
-            pass
+        except OSError as exc:
+            raise RuntimeError("Tidak dapat menyimpan pengaturan Sovereign Studio.") from exc
     return cfg
 
 
@@ -388,26 +435,30 @@ def mask_key(key):
 # ------------------------------------------------------------------ tokens
 
 def _tokens_path():
-    return os.path.join(DATA_DIR, "tokens.json")
+    return os.path.join(data_dir(), "tokens.json")
 
 
 def _read_uses_unlocked():
     try:
         with open(_tokens_path(), "r", encoding="utf-8") as f:
             data = json.load(f)
-        raw = data.get("uses", []) if isinstance(data, dict) else []
+        if not isinstance(data, dict):
+            raise ValueError("Data token tidak valid")
+        raw = data.get("uses", [])
         return [float(x) for x in raw if isinstance(x, (int, float))]
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return []
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("Tidak dapat membaca kuota AI pengguna.") from exc
 
 
 def _write_uses_unlocked(uses):
     try:
-        os.makedirs(DATA_DIR, exist_ok=True)
+        os.makedirs(data_dir(), exist_ok=True)
         with open(_tokens_path(), "w", encoding="utf-8") as f:
             json.dump({"uses": uses}, f)
-    except OSError:
-        pass
+    except OSError as exc:
+        raise RuntimeError("Tidak dapat menyimpan kuota AI pengguna.") from exc
 
 
 def token_limit(cfg=None):
@@ -479,15 +530,35 @@ def create_job(params):
         "cancel": threading.Event(),
         "created_at": now,
         "updated_at": now,
+        "owner_id": current_user_id(),
     }
+    if auth.enabled():
+        auth.persist_job(job)
     with _JOBS_LOCK:
         _JOBS[job_id] = job
     return job
 
 
 def get_job(job_id):
+    user_id = current_user_id()
+    if auth.enabled():
+        persisted = auth.load_job(job_id, user_id)
+        if not persisted:
+            return None
+        with _JOBS_LOCK:
+            job = _JOBS.get(job_id)
+            if not job:
+                _JOBS[job_id] = persisted
+                return persisted
+            if persisted["updated_at"] > job["updated_at"]:
+                for key in ("params", "status", "progress", "stage", "logs", "title", "project", "error", "updated_at"):
+                    job[key] = persisted[key]
+            return job
     with _JOBS_LOCK:
-        return _JOBS.get(job_id)
+        job = _JOBS.get(job_id)
+        if job and job.get("owner_id") != user_id:
+            return None
+        return job
 
 
 def job_snapshot(job):
@@ -521,6 +592,8 @@ def job_update(job, progress=None, stage=None, title=None, status=None, project=
         if error is not None:
             job["error"] = error
         job["updated_at"] = time.time()
+    if auth.enabled():
+        auth.persist_job(job)
 
 
 def job_log(job, message):
@@ -530,10 +603,50 @@ def job_log(job, message):
         if len(job["logs"]) > 160:
             del job["logs"][:40]
         job["updated_at"] = time.time()
+    if auth.enabled():
+        auth.persist_job(job)
 
 
 def job_cancelled(job):
     return job["cancel"].is_set()
+
+
+def start_job(job, params=None):
+    global _RENDER_WORKER
+    _RENDER_QUEUE.put((job, params or job["params"]))
+    with _RENDER_WORKER_LOCK:
+        if _RENDER_WORKER is None or not _RENDER_WORKER.is_alive():
+            _RENDER_WORKER = threading.Thread(target=_render_worker_loop, daemon=True)
+            _RENDER_WORKER.start()
+    return _RENDER_WORKER
+
+
+def _render_worker_loop():
+    while True:
+        job, params = _RENDER_QUEUE.get()
+        token = set_user_context(job["owner_id"])
+        try:
+            run_job(job, params)
+        except Exception as exc:
+            print("Render worker gagal untuk job %s: %s: %s" % (
+                job.get("id"), type(exc).__name__, exc), flush=True)
+            try:
+                job_update(job, status="error", stage="Gagal", error=str(exc))
+            except Exception as persist_exc:
+                print("Status kegagalan job %s tidak tersimpan: %s" % (
+                    job.get("id"), persist_exc), flush=True)
+        finally:
+            reset_user_context(token)
+            _RENDER_QUEUE.task_done()
+
+
+def recover_queued_jobs():
+    if not auth.enabled():
+        return
+    for job in auth.queued_jobs():
+        with _JOBS_LOCK:
+            _JOBS[job["id"]] = job
+        start_job(job)
 
 
 # ------------------------------------------------------------------ projects
@@ -541,21 +654,25 @@ def job_cancelled(job):
 def load_projects():
     with _PROJECTS_LOCK:
         try:
-            with open(PROJECTS_INDEX, "r", encoding="utf-8") as f:
+            with open(_projects_index_path(), "r", encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, list):
                 return data
-        except (OSError, ValueError):
-            pass
-    return []
+            raise ValueError("Indeks proyek bukan daftar.")
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("Tidak dapat membaca daftar proyek pengguna.") from exc
 
 
 def save_projects(projects):
     with _PROJECTS_LOCK:
-        tmp = PROJECTS_INDEX + ".tmp"
+        index_path = _projects_index_path()
+        os.makedirs(os.path.dirname(index_path), exist_ok=True)
+        tmp = index_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(projects, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, PROJECTS_INDEX)
+        os.replace(tmp, index_path)
 
 
 def register_project(meta):
@@ -573,7 +690,7 @@ def delete_project(project_id):
     if len(remaining) == len(projects):
         return False
     save_projects(remaining)
-    target = os.path.join(PROJECTS_DIR, project_id)
+    target = os.path.join(projects_dir(), project_id)
     if os.path.isdir(target):
         shutil.rmtree(target, ignore_errors=True)
     return True
@@ -1094,6 +1211,18 @@ def font_path(bold=True, family="mono"):
         "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
         "C:/Windows/Fonts/consolab.ttf" if bold else "C:/Windows/Fonts/consola.ttf",
     ]
+    linux_fonts = {
+        "mono": ("DejaVuSansMono-Bold.ttf", "DejaVuSansMono.ttf"),
+        "sans": ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf"),
+        "serif": ("DejaVuSerif-Bold.ttf", "DejaVuSerif.ttf"),
+        "display": ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf"),
+        "comic": ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf"),
+    }
+    linux_bold, linux_regular = linux_fonts.get(family, linux_fonts["mono"])
+    candidates.extend((
+        "/usr/share/fonts/truetype/dejavu/" + (linux_bold if bold else linux_regular),
+        "/usr/share/fonts/truetype/dejavu/" + ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"),
+    ))
     for c in candidates:
         if os.path.exists(c):
             return c
@@ -5478,10 +5607,12 @@ def run_job(job, raw_params):
     project_id = uuid.uuid4().hex[:10]
     success = False
     try:
+        if auth.enabled() and not auth.claim_job(job["id"], current_user_id()):
+            return
         params = validate_params(raw_params)
         job_update(job, status="running", progress=1, stage="Menyiapkan proyek")
         ensure_dirs()
-        project_dir = os.path.join(PROJECTS_DIR, project_id)
+        project_dir = os.path.join(projects_dir(), project_id)
         os.makedirs(project_dir, exist_ok=True)
         tmp_dir = os.path.join(project_dir, "_tmp")
         os.makedirs(tmp_dir, exist_ok=True)
@@ -5952,12 +6083,16 @@ def build_draft(raw_params, cfg=None):
     }
 
 
-THEME_THUMB_DIR = os.path.join(DATA_DIR, "theme_thumbs")
+def _theme_thumb_dir():
+    return os.path.join(data_dir(), "theme_thumbs")
+
+
 _THEME_THUMB_LOCK = threading.Lock()
 
 
 def generate_theme_assets(theme_id=None):
-    os.makedirs(THEME_THUMB_DIR, exist_ok=True)
+    theme_thumb_dir = _theme_thumb_dir()
+    os.makedirs(theme_thumb_dir, exist_ok=True)
     meta = {
         "duration_tag": "5m",
         "duration_label": "5 MENIT",
@@ -5969,7 +6104,7 @@ def generate_theme_assets(theme_id=None):
     generated = []
     for theme in selected:
         safe = re.sub(r"[^a-z0-9_]", "", str(theme["id"]).lower()) or "theme"
-        dest = os.path.join(THEME_THUMB_DIR, safe + ".jpg")
+        dest = os.path.join(theme_thumb_dir, safe + ".jpg")
         tmp = dest + ".tmp.jpg"
         if theme.get("anim"):
             img = render_anim_cover(theme, 1920, 1080, theme["name"], theme["desc"], meta, cast=[])
@@ -5991,7 +6126,8 @@ def theme_thumb_path(theme_id):
     if not t:
         return None
     safe = re.sub(r"[^a-z0-9_]", "", str(theme_id).lower()) or "theme"
-    dest = os.path.join(THEME_THUMB_DIR, safe + ".jpg")
+    theme_thumb_dir = _theme_thumb_dir()
+    dest = os.path.join(theme_thumb_dir, safe + ".jpg")
     try:
         src_mtime = os.path.getmtime(os.path.abspath(__file__))
         fresh = os.path.exists(dest) and os.path.getmtime(dest) >= src_mtime
@@ -6007,7 +6143,7 @@ def theme_thumb_path(theme_id):
             fresh = False
         if fresh:
             return dest
-        os.makedirs(THEME_THUMB_DIR, exist_ok=True)
+        os.makedirs(theme_thumb_dir, exist_ok=True)
         tmp = dest + ".tmp"
         meta = {"duration_tag": "3m", "duration_label": "3 MENIT", "aspect": "16:9",
                 "voice": "SUARA BIMA", "lang": "BAHASA ID"}

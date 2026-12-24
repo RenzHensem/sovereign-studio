@@ -1088,6 +1088,9 @@ select option { background: #0d1018; color: var(--text); }
 .modal-title { font-weight: 700; color: var(--accent-2); letter-spacing: 0.06em; font-size: 13.5px; }
 .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .modal-actions { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-top: 1px dashed var(--line-2); }
+#authModal { z-index: 1100; }
+#authForm { margin: 0; }
+.auth-error { color: var(--accent-2); }
 
 .settings-token-line {
   font-size: 12px;

@@ -51,6 +51,8 @@
         <span id="tokenReset" class="token-reset"></span>
       </div>
       <div id="modeChip" class="chip chip-warn">[ DEMO MODE ]</div>
+      <span id="authUser" class="field-hint hidden"></span>
+      <button id="btnLogout" class="btn btn-ghost hidden" type="button">KELUAR</button>
       <button id="btnSettings" class="btn btn-ghost" type="button">⚙ PENGATURAN</button>
     </div>
   </header>
@@ -494,6 +496,34 @@
         <span id="bpPct" class="bp-pct">0%</span>
       </div>
       <div class="bp-track"><div id="bpFill" class="bp-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ================= ACCOUNT ================= -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="authTitle" class="modal-title">MASUK KE SOVEREIGN STUDIO</span>
+      </div>
+      <form id="authForm">
+        <div class="modal-body">
+          <label class="field">
+            <span class="field-label">EMAIL</span>
+            <input id="authEmail" type="email" autocomplete="username" maxlength="254" required>
+          </label>
+          <label class="field">
+            <span class="field-label">KATA SANDI</span>
+            <input id="authPassword" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+            <span id="authPasswordHint" class="field-hint">Gunakan sedikitnya 12 karakter.</span>
+          </label>
+          <div id="authError" class="field-hint auth-error hidden" role="alert"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="authModeSwitch" class="btn btn-ghost" type="button">BUAT AKUN</button>
+          <span class="grow"></span>
+          <button id="authSubmit" class="btn btn-primary" type="submit">MASUK</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -8,5 +8,9 @@ services:
     envVars:
       - key: SOVEREIGN_STUDIO_HOST
         value: 0.0.0.0
-      - key: SOVEREIGN_STUDIO_PORT
-        value: 8770
+      - key: SOVEREIGN_STUDIO_AUTH_REQUIRED
+        value: "1"
+      - key: SOVEREIGN_STUDIO_DATA
+        value: /var/data
+      - key: DATABASE_URL
+        sync: false

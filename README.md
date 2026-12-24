@@ -22,6 +22,11 @@ Kemudian buka `http://IP-PC:8770/` dari perangkat mobile. Hanya aktifkan akses L
 jaringan yang Anda percayai. Versi PWA dapat dipasang dari browser mobile yang mendukung
 menu **Tambahkan ke layar utama**.
 
+APK Android memakai layar pengaturan offline untuk menerima URL HTTPS backend. Setelah
+backend publik aktif, masukkan URL tersebut sekali; APK akan membuka antarmuka terbaru dan
+alur masuk akun yang disajikan backend. Tanpa URL backend publik yang sudah aktif, APK
+belum dapat memakai layanan cloud.
+
 Versi proyek ini mendukung pratinjau dan render 1920×1080, 24 FPS, durasi 1–30 menit,
 serta batas export 300 MB. Kalkulasi bitrate otomatis memakai ruang untuk audio AAC
 dan overhead MP4. Jika encoder HEVC/H.265 tersedia, export menggunakan HEVC; jika tidak,
@@ -53,6 +58,20 @@ Durasi bisa dipilih bebas mulai **1 menit sampai 30 menit**, dengan pilihan baha
 3. Aplikasi terbuka dalam **jendela aplikasi khusus** (Chrome/Edge mode `--app`, tanpa tab & kolom alamat) ke **http://127.0.0.1:8770/** — hanya bisa diakses dari komputer ini. Jendela aplikasi dipakai agar suara narasi & musik pembuka boleh berbunyi otomatis tanpa klik. Jika Chrome/Edge tidak ditemukan, aplikasi membuka browser biasa sebagai cadangan.
    - Jika aplikasi sudah berjalan, `run.bat` hanya membuka jendela aplikasi baru ke server yang sama (tidak membuat server ganda).
    - Untuk mematikan aplikasi: klik dua kali **`stop.bat`** (atau tutup proses `pythonw.exe` di Task Manager).
+
+Mode cloud desktop tersedia dengan mengatur `SOVEREIGN_STUDIO_PUBLIC_URL` ke URL HTTPS
+backend yang sudah aktif sebelum menjalankan launcher. Alternatifnya, tulis URL itu ke
+`data/public_url.txt`. Jika URL tidak dikonfigurasi, launcher tetap menjalankan mode lokal
+seperti biasa. Jangan masukkan URL contoh atau kredensial ke URL.
+
+### Persiapan deployment cloud
+
+Deployment publik mengharuskan `SOVEREIGN_STUDIO_AUTH_REQUIRED=1` dan `DATABASE_URL` ke
+database yang tersedia. Database menyimpan akun, sesi, dan status job; file hasil render
+membutuhkan disk persisten atau object storage yang dikonfigurasi. File `render.yaml` tidak
+menyediakan database atau disk persisten dengan sendirinya. Jangan publikasikan APK sebagai
+versi cloud sampai backend HTTPS, penyimpanan persisten, dan render Blender/video benar-benar
+terverifikasi.
 
 > Tanpa API key, aplikasi tetap jalan dalam **MODE DEMO** memakai ide & naskah contoh bawaan (berguna untuk uji coba, tanpa memakai token). Untuk ide & naskah AI asli, isi API key Gemini.
 
@@ -206,7 +225,7 @@ Di bagian atas halaman ada kotak **TOKEN** yang menunjukkan sisa kuota panggilan
 | Pembuka | Animasi boot sinematik **"Welcome To Sovereign Studio"** + narasi pria berat (Inggris) + **musik pembuka** (`static/intro_music.mp3`, 8,4 dtk) dengan equalizer bergerak. File statis (tanpa internet, tanpa token) |
 | Launcher | Jendela aplikasi khusus (Chrome/Edge `--app`, ukuran 1280×900) memakai profil terpisah `data/app_profile/` + izin autoplay + bahasa Indonesia, agar suara & musik pembuka langsung berbunyi otomatis; satu server saja (buka ulang `run.bat` saat aplikasi berjalan hanya membuka jendela baru) |
 | Main Menu | Setelah animasi: 2 mode (Konten Video / Konten Gambar), statistik, 12 kartu fitur, bagian **Apa itu Sovereign Studio**, tombol riwayat |
-| Lokal | Server hanya mendengarkan di `127.0.0.1`; tidak mengirim file Anda ke mana pun kecuali teks naskah/topik ke Gemini (jika mode AI) |
+| Privasi | Mode lokal tetap berjalan di komputer ini; mode cloud memakai akun dan pemisahan data per pengguna. Berkas hanya dikirim ke layanan eksternal yang dipilih (misalnya Gemini untuk ide/naskah) |
 
 ### Perkiraan waktu proses
 

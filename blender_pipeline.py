@@ -25,7 +25,9 @@ scene.render.fps = int(config.get("fps", 24))
 scene.frame_start = 1
 scene.frame_end = int(config.get("frames", 24))
 
-scene.render.engine = "BLENDER_EEVEE_NEXT" if hasattr(bpy.types, "RenderSettings") and "BLENDER_EEVEE_NEXT" in dir(bpy.types.RenderSettings) else "BLENDER_EEVEE"
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 16
 world = bpy.data.worlds.new("SovereignWorld")
 world.use_nodes = False
 world.color = (0.035, 0.045, 0.08)
