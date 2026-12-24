@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Sovereign Studio Mobile</title>
+  <style>
+    :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080a10;color:#f7f8ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}.wrap{min-height:100vh;display:grid;place-items:center;padding:24px}.card{width:min(680px,100%);text-align:center;border:1px solid #29304a;border-radius:24px;background:linear-gradient(145deg,#10131d,#090b12);padding:32px 20px;box-shadow:0 24px 80px #0009}.logo{width:112px;height:112px;object-fit:contain}.title{font-size:28px;margin:16px 0 8px}.copy{color:#b9bfd0;line-height:1.6}.code{display:inline-block;padding:10px 14px;border:1px solid #3a4362;border-radius:12px;background:#06070b;color:#67dcff;margin:8px 0}.btn{display:block;width:100%;margin-top:14px;border:0;border-radius:14px;background:#ff3152;color:white;font-weight:800;padding:15px;font-size:16px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:18px}.chip{border:1px solid #29304a;border-radius:12px;padding:12px 8px;background:#0d1018;color:#dfe5ff;font-size:13px}@media(max-width:420px){.grid{grid-template-columns:1fr}.card{padding:24px 14px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <img class="logo" src="logo_mark.png" alt="Sovereign Studio">
+      <h1 class="title">Sovereign Studio</h1>
+      <p class="copy" id="status">APK membutuhkan backend HTTPS publik. Untuk memakai server yang berjalan di laptop pada Wi-Fi yang sama, buka http://IP-LAPTOP:8770/ melalui browser ponsel.</p>
+      <input id="publicUrl" type="url" placeholder="https://app-domain-anda.com" style="width:100%;border:1px solid #3a4362;border-radius:12px;background:#06070b;color:#fff;padding:14px;margin:10px 0">
+      <button class="btn" onclick="connect()">HUBUNGKAN SERVER HTTPS</button>
+      <div class="grid">
+        <div class="chip">32 Gaya Visual</div>
+        <div class="chip">AI Gratis Ollama</div>
+        <div class="chip">Voice Over 20 Suara</div>
+        <div class="chip">Video &amp; Gambar</div>
+      </div>
+    </section>
+  </main>
+  <script>
+    function connect(){
+      var u=document.getElementById('publicUrl').value.trim();
+      if(!/^https:\\/\\//i.test(u)){document.getElementById('status').textContent='Masukkan URL HTTPS publik yang valid.';return}
+      if(window.SovereignAndroid){SovereignAndroid.setPublicUrl(u);SovereignAndroid.openPublicUrl(u)}
+    }
+  </script>
+</body>
+</html>

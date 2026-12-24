@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+def releaseSigningConfigured = [
+    'SOVEREIGN_STUDIO_KEYSTORE_PATH',
+    'SOVEREIGN_STUDIO_KEYSTORE_PASSWORD',
+    'SOVEREIGN_STUDIO_KEY_ALIAS',
+    'SOVEREIGN_STUDIO_KEY_PASSWORD'
+].every { System.getenv(it) }
+
+android {
+    namespace 'studio.sovereign.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'studio.sovereign.mobile'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            release {
+                storeFile file(System.getenv('SOVEREIGN_STUDIO_KEYSTORE_PATH'))
+                storePassword System.getenv('SOVEREIGN_STUDIO_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SOVEREIGN_STUDIO_KEY_ALIAS')
+                keyPassword System.getenv('SOVEREIGN_STUDIO_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+        }
+        release {
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled true
+            shrinkResources true
+        }
+    }
+}
